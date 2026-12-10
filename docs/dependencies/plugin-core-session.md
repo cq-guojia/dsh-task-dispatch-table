@@ -1,11 +1,11 @@
 # dsh-plugin-core 会话弹窗（`adv/session`）槽位契约
 
 - 类型：🌐 **外部事实** —— 记的是**核心包**（`dsh-plugin-core`）对外暴露的行为，不是本项目的设计
-- 适用版本：`dsh-plugin-core@0.35.0`（槽位基线）；§三「变更文件审阅出口」另按 `0.35.8` 源码核实（核心升级后按 §八 复核）
+- 适用版本：槽位表与渲染行为基线 `dsh-plugin-core@0.35.0`；§三「变更文件审阅出口」按 `0.35.8`；**§一/§九 的 `openSessionView` 入参按 `0.47.0`（2026-12-10 契约重做）**（核心升级后按 §八 复核）
 - 用途：记录该外部依赖在本项目里实际用到的行为与边界（宿主升级后据此复核）。
 - 版本真源：包名与版本见上「适用版本」；每条结论的 `文件:行号` 就在正文各节。
-- 复核日期：2026-11-09（§三 按 0.35.8 重核；其余沿用各节标注的版本）
-- 状态：✅ 已核实（源码级，2026-11-06 / 2026-11-09）
+- 复核日期：2026-12-10（`openSessionView` 按 0.47.0 源码重核）；2026-11-09（§三 按 0.35.8 重核）
+- 状态：✅ 已核实（源码级，2026-11-06 / 2026-11-09 / 2026-12-10）
 - 来源：`node_modules/dsh-plugin-core/dist/adv/session/` 下
 
 > `index.d.ts` / `SessionViewModal.d.ts` / `SessionViewModal.js` / `open-session-view.d.ts` /
@@ -27,7 +27,7 @@
 
 | 导出 | 类型 | 用途 |
 |---|---|---|
-| `openSessionView(sessions, uiConversation, id, retainSource?)` | 函数 | 物化 binding → 建 chat target；不可解析返回 `null` |
+| `openSessionView(request: OpenSessionViewRequest)`（**0.47.0 起**；旧版为四个位置参数） | 函数 | 物化 binding → 建 chat target；不可解析返回 `null`。对象入参 `uiSession` 必填，见 §九 |
 | `SessionViewModal(props)` | 组件 | 只读会话弹窗（核心 Modal + 官方 1:1 镜像） |
 | `SessionViewTarget` | 类型 | `target` / `loadOlder()` / `session` / `inbox` / `loadImage?` / `dispose()` |
 | `DEFAULT_RETAIN_SOURCE` | 常量 | `'dsh-plugin-core'` |
@@ -131,6 +131,25 @@ grep -n "page-inset-right" dist/ui/infra/overlay-css.generated.js
 
 不一致时以**源码现状**为准并回写本文件（含适用版本变更）。
 
+## 九、`openSessionView` 0.47.0 契约重做（适用版本 `dsh-plugin-core@0.47.0`，2026-12-10 源码核实）
+
+**结论**：核心把 `openSessionView` 从位置参数改成**单个对象入参**，并把 `uiSession` 从可选升为**必填**：
+`openSessionView({ sessions, uiConversation, sessionId, uiSession, retainSource?, questionPanels? })`。
+旧签名 `openSessionView(sessions, uiConversation, id, retainSource?)`（4 参）在 0.47.0 编译不过。
+
+| 事实 | 证据（0.47.0 包） |
+|---|---|
+| 旧签名把 `uiSession` 放在第 5 个位置、可选且不传静默不画卡 ⇒ 消费方普遍漏传，即「会话预览提示没画出来」的根因 | `dist/adv/session/open-session-view.d.ts:4-9` 注释 |
+| `uiSession` 是宿主恒在服务（ui-session `super(ctx,'uiSession')`），官方 ui-approval / ui-user-questions 也把它列为必需 inject | 同上；`docs/dependencies/dsh-host.md:431,441,455` |
+| 审批 / 题卡活体数据**只从 `uiSession.sessionStatus` 读**；`questionPanels` 可选，给题卡收起后的召回口 | `open-session-view.d.ts:11-25`、`docs/api/session.md:33,55` |
+| 宿主服务名 = `uiSession`，提供方包 = `@deepseek-ai/dsh-client-ui-session` | `docs/api/session.doc.ts:7`、`docs/guides/integration.md:124` |
+| 能力三态 `ready` / `absent` / `invalid` 显式表达；后者进 `view.diagnostics`，**不再静默不画卡** | `open-session-view.d.ts:60-64`、`docs/api/session.md:33` |
+
+**本仓处置**（2026-12-10）：`src/client/session-view.ts` 的包装函数加第 4 参 `uiSession` 并改调对象入参；
+`src/client/index.ts` 的 `ctx.inject` 加 `"uiSession"`；`package.json` 的 `dsh.client.inject` 加
+`@deepseek-ai/dsh-client-ui-session`。三处齐全，缺任一则预览入口不渲染。
+
 ## 更新日志
 
+- 2026-12-10：升级核心至 0.47.0；新增 §九（`openSessionView` 对象入参 + `uiSession` 必填），更正 §一导出面与头部版本（旧结论标注为基线版本，不再当现行签名）
 - 2026-11-08 23:05:00：按 koc-code-docwriter 槽位规范从 design/ 迁入 dependencies/（仅移动，正文未改）

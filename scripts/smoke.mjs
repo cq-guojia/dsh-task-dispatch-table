@@ -2157,10 +2157,13 @@ try {
 			!clientJs.includes("dsh-tdt-ed-histtoggle-seg"),
 	);
 	// 2026-11-06：版本条目「使用/移除」走核心 Button variant=link + IconButton variant=danger。
+	// 2026-12-10 核心 0.47.0：图标钮并入 Button，皮肤类从 dshpc-iconbtn--danger 改成
+	// dshpc-btn--danger + dshpc-btn--icon-only（本仓 IconButton 薄壳转交核心）。
 	check(
 		"版本条目 + 使用/移除钮走核心（link 钮 + danger 图标钮；本地皮肤已删）",
 		clientJs.includes("dshpc-btn--link") &&
-			clientJs.includes("dshpc-iconbtn--danger") &&
+			clientJs.includes("dshpc-btn--danger") &&
+			clientJs.includes("dshpc-btn--icon-only") &&
 			!clientJs.includes("dsh-tdt-btn--link") &&
 			!clientJs.includes("dsh-tdt-ed-ver-use") &&
 			!clientJs.includes("dsh-tdt-ed-ver-del") &&
@@ -6210,10 +6213,10 @@ console.log("\n[14] runtime-index");
 			"utf8",
 		);
 		check(
-			"按钮 / 图标钮皮肤进产物（核心 dshpc-btn / dshpc-iconbtn）",
+			"按钮 / 图标钮皮肤进产物（核心 dshpc-btn / dshpc-btn--icon-only）",
 			p23Js.includes(".dshpc-btn{") &&
 				p23Js.includes("dshpc-btn--primary") &&
-				p23Js.includes(".dshpc-iconbtn{"),
+				p23Js.includes(".dshpc-btn--icon-only{"),
 		);
 		check(
 			"输入类皮肤进产物（核心 input / pfx / num）且原生 number 已清零",

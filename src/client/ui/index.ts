@@ -10,7 +10,8 @@
  * + 日期时间 / 时间范围（核心 DateTimePicker）+ 小问号提示（核心 FieldHint）+ 跑马灯 + Loading。
  * 每加一个控件就在这里加一行导出，并在手册 §二「唯一实现表」里登记。
  */
-import type { CSSProperties } from 'react'
+import { createElement as h, type CSSProperties, type MouseEvent } from 'react'
+import { Button as CoreButton, type ButtonProps as CoreButtonProps } from 'dsh-plugin-core/ui/button'
 
 /**
  * 主面板**内容列**的统一宽度锚点（任务配置 / 执行记录 两个 tab 必须一模一样，切换时不横向跳动）。
@@ -33,12 +34,24 @@ export {
 } from 'dsh-plugin-core/ui/segmented'
 export {
   Button,
-  IconButton,
   type ButtonProps,
   type ButtonVariant,
   type ButtonSize,
-  type IconButtonProps,
 } from 'dsh-plugin-core/ui/button'
+
+/**
+ * 核心 0.36.0 起取消独立图标钮：不传 children 的 Button 自动变纯图标钮（label 必填）。
+ * 这里保留本仓现有 `IconButton` 写法为薄壳，只把旧 `plain` 档映射到核心 `ghost`，
+ * 其余 props 原样转交核心 Button —— 皮肤仍全归核心，本仓不复制任何样式。
+ */
+export type IconButtonProps = Omit<CoreButtonProps, 'variant' | 'onClick'> & {
+  variant?: CoreButtonProps['variant'] | 'plain'
+  onClick?: (event: MouseEvent<HTMLButtonElement>) => unknown
+}
+export function IconButton(props: IconButtonProps) {
+  const variant = props.variant === 'plain' || props.variant === undefined ? 'ghost' : props.variant
+  return h(CoreButton, { ...props, variant })
+}
 export { Chip, type ChipProps } from 'dsh-plugin-core/ui/chip'
 export { Surface, surfaceClass, type SurfaceProps } from 'dsh-plugin-core/ui/surface'
 export {
@@ -92,9 +105,9 @@ export { Modal, type ModalProps } from 'dsh-plugin-core/ui/modal'
 export { Checkbox, type CheckboxProps } from 'dsh-plugin-core/ui/checkbox'
 // 表格：核心 `Table`（Plain 档：无横线、竖浅分隔线、行悬浮淡蓝）。
 export { Table, type TableProps } from 'dsh-plugin-core/ui/table'
-export {
-  type TableColumn, type TableRow, type TableCell, type TableCellSpec,
-  type TableAlign, type TableDensity, type TableBorders,
+export type {
+  TableColumn, TableRow, TableCell, TableCellSpec,
+  TableAlign, TableDensity, TableBorders,
 } from 'dsh-plugin-core/ui/table-logic'
 export { DateTimePicker, type DateTimeOutput } from 'dsh-plugin-core/ui/datetime-picker'
 // 「名字 + 输入框」同格组合：核心 InputGroup（label 与输入框同格灰底）。

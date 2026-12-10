@@ -263,7 +263,21 @@ grep -n "bordered\|tone" -A 3 node_modules/dsh-plugin-core/dist/ui/inputs/Segmen
 `ListRow`；所有由核心 Button / IconButton 承载的文件图标传 `dense:true`；`ListRow` 内的图标是 children
 里的裸 `FileTypeIcon`（无按钮可挂 dense）⇒ 直接给 `size:18`，行高由 ListRow 的 md 档保证不变。
 
+## 十四、`IconButton` 移除与图标钮并入 `Button`（适用版本 `dsh-plugin-core@0.47.0`，2026-12-10 源码核实）
+
+> §十二 / §十三 里「核心 `IconButton` 三档 `plain`/`outline`/`danger`」「`IconButtonProps.dense`」均为 0.35.x 基线结论，**0.36.0 起已失效**，仅作历史记录。
+
+| 事实 | 证据（0.47.0 包） |
+|---|---|
+| `dsh-plugin-core/ui/button` 只导出 `Button` / `ButtonProps` / `ButtonVariant` / `ButtonSize`；`IconButton` 与 `IconButtonProps` 已移除 | `dist/ui/actions/Button.d.ts:1-70`、`dist/ui/index.d.ts:27` |
+| 不传 `children` 的 `Button` 自动变正方形纯图标钮（边长 = 同档高度），此时 `label` 必填作无障碍名 | `dist/ui/actions/Button.d.ts:60-62`、`docs/api/ui.md:70` |
+| 官方迁移写法：`<IconButton icon label />` → `<Button variant="ghost" icon label />`（旧 `plain` 档对应 `ghost`） | `docs/api/ui.md:70`（「0.36.0 起 `IconButton` 已移除」） |
+| 皮肤类同步改：图标钮 `.dshpc-iconbtn` → `.dshpc-btn.dshpc-btn--icon-only`；`danger` 档 → `.dshpc-btn--danger` | 0.47.0 `dist/client.js`（核心按钮 CSS 注入串） |
+
+**本仓处置**（2026-12-10）：`src/client/ui/index.ts` 保留 `IconButton` 薄壳（旧 `plain`/未传档映射为 `ghost`，其余原样转交核心 `Button`），业务调用点与 smoke 断言不用逐处改写；皮肤仍全归核心，本仓不复制样式。`scripts/smoke.mjs` 两条断言改查新类名。
+
 ## 更新日志
 
+- 2026-12-10：升级核心至 0.47.0，新增 §十四（`IconButton` 移除 / 图标钮并入 Button），标注 §十二 / §十三 旧结论为 0.35.x 基线
 - 2026-11-08 23:05:00：按 koc-code-docwriter 槽位规范从 design/ 迁入 dependencies/（仅移动，正文未改）
 - 2026-11-15：核心 0.35.30 补 `valueKey` / `workspaceOptionsOf` / `onChange` 第二参，§八「未采用原因」失效 ⇒ 本仓 4 处工作区下拉改接核心 `WorkspacePicker`（`valueKey: 'path'`），§一 与 §八 同步改写

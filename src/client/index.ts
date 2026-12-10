@@ -75,6 +75,7 @@ import {
 	SessionViewModal,
 	type SessionViewTarget,
 	type UiConversationFace,
+	type UiSessionFace,
 } from "./session-view";
 import { SettingsPage } from "./settings-page";
 import { TaskCalendarView } from "./task-calendar";
@@ -2529,21 +2530,27 @@ export function apply(ctx: ClientContext): void {
 	// 组装 chat target，在面板内自绘只读弹窗（归档会话可读）。红线：不用 sessions.open()——
 	// 那是切宿主主视图，归档会话无处显示（决策 27 已证伪）。服务未就位时 viewSession 为
 	// null，记录里的「查看会话」入口不渲染。inject 清单（package.json dsh.client.inject）
-	// 声明了两个服务提供方：sessions ← dsh-api-session-controller、uiConversation ←
-	// dsh-client-ui-conversation（官方机制：inject 边决定这些包的 client 模块先于本插件组装）。
+	// 声明了三个服务提供方：sessions ← dsh-api-session-controller、uiConversation ←
+	// dsh-client-ui-conversation、uiSession ← dsh-client-ui-session（核心 0.47.0 起
+	// openSessionView 必填；审批 / 题卡活体都从它读，漏传 = 卡片静默不画）。
 	let viewSession: ((id: string) => SessionViewTarget | null) | null = null;
 	// U10「继续对话（开分支）」：fork = 官方 ISessions 契约方法（0.1.7-rc.2 contract/sessions.d.ts:124，
 	// 实现体 client.js:3343）——不带 atSeq = 最新已完成 turn 前缀（归档/完结会话即全量对话），
 	// increaseTitle = true 让子会话标题递增 (1)（官方 fork 按钮同款 client.js:837-842）。
 	let forkSession: ((id: string, atSeq?: number) => Promise<string>) | null =
 		null;
-	ctx.inject(["sessions", "uiConversation"], (sub) => {
+	ctx.inject(["sessions", "uiConversation", "uiSession"], (sub) => {
 		const sessions = (sub as { sessions?: SessionsFace }).sessions;
 		const uiConversation = (sub as { uiConversation?: UiConversationFace })
 			.uiConversation;
-		if (sessions !== undefined && uiConversation !== undefined) {
+		const uiSession = (sub as { uiSession?: UiSessionFace }).uiSession;
+		if (
+			sessions !== undefined &&
+			uiConversation !== undefined &&
+			uiSession !== undefined
+		) {
 			viewSession = (id: string): SessionViewTarget | null =>
-				openSessionView(sessions, uiConversation, id);
+				openSessionView(sessions, uiConversation, id, uiSession);
 		}
 		const forkFn = (sessions as unknown as Record<string, unknown> | undefined)
 			?.fork;

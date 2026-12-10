@@ -23,6 +23,7 @@ import {
   type SessionViewTarget,
   type SessionsFace,
   type UiConversationFace,
+  type UiSessionFace,
 } from 'dsh-plugin-core/adv/session'
 import { ensureArchiveSessionStyle } from './archive-session-css'
 // 标题任务名可点（r12）走核心 Button `link` 档。
@@ -34,7 +35,7 @@ import { interpolateTranslate, type Translate } from './locales'
 // 任务文件上下文（顶部输入区：接收 / 随附，2026-10-03）。
 import { TaskFileContextPanel, type AttachedFileView, type UpstreamInputView } from './task-file-context'
 
-export type { SessionsFace, SessionViewTarget, UiConversationFace }
+export type { SessionsFace, SessionViewTarget, UiConversationFace, UiSessionFace }
 
 /** 本插件在宿主 `retainedBy` 里登记的保留来源（弹窗关闭即 release）。 */
 const RETAIN_SOURCE = 'dsh-task-dispatch-table'
@@ -42,13 +43,21 @@ const RETAIN_SOURCE = 'dsh-task-dispatch-table'
 /**
  * 打开只读视图：物化 binding → 探测拉尾页 → 建 chat target。会话不可解析时返回 null。
  * 实现在核心（含归档会话 retain / 首轮 inbox / 图片 loader），本仓只补 retain 来源名。
+ * 核心 0.47.0 起改成对象入参，`uiSession` 必填（审批 / 题卡活体唯一数据源，漏传则卡片静默不画）。
  */
 export function openSessionView(
   sessions: SessionsFace,
   uiConversation: UiConversationFace,
   id: string,
+  uiSession: UiSessionFace,
 ): SessionViewTarget | null {
-  return coreOpenSessionView(sessions, uiConversation, id, RETAIN_SOURCE)
+  return coreOpenSessionView({
+    sessions,
+    uiConversation,
+    sessionId: id,
+    uiSession,
+    retainSource: RETAIN_SOURCE,
+  })
 }
 
 /**
