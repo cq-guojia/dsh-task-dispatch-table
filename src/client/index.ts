@@ -2533,13 +2533,15 @@ export function apply(ctx: ClientContext): void {
 	// 声明了三个服务提供方：sessions ← dsh-api-session-controller、uiConversation ←
 	// dsh-client-ui-conversation、uiSession ← dsh-client-ui-session（核心 0.47.0 起
 	// openSessionView 必填；审批 / 题卡活体都从它读，漏传 = 卡片静默不画）。
+	// 宿主 0.2.2-rc.2 起 sessionStatus 拆成独立子服务：读它的纤维须同时声明全名，
+	// 否则核心取的 uiSession.sessionStatus 在 getter 上抛错、点开预览直接崩槽。
 	let viewSession: ((id: string) => SessionViewTarget | null) | null = null;
 	// U10「继续对话（开分支）」：fork = 官方 ISessions 契约方法（0.1.7-rc.2 contract/sessions.d.ts:124，
 	// 实现体 client.js:3343）——不带 atSeq = 最新已完成 turn 前缀（归档/完结会话即全量对话），
 	// increaseTitle = true 让子会话标题递增 (1)（官方 fork 按钮同款 client.js:837-842）。
 	let forkSession: ((id: string, atSeq?: number) => Promise<string>) | null =
 		null;
-	ctx.inject(["sessions", "uiConversation", "uiSession"], (sub) => {
+	ctx.inject(["sessions", "uiConversation", "uiSession", "uiSession.sessionStatus"], (sub) => {
 		const sessions = (sub as { sessions?: SessionsFace }).sessions;
 		const uiConversation = (sub as { uiConversation?: UiConversationFace })
 			.uiConversation;

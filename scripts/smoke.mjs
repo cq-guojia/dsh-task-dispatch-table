@@ -2230,6 +2230,12 @@ try {
 		"官方 chat 包 CSS 前缀已打进 bundle",
 		clientJs.includes("@deepseek-ai/dsh-client-ui-chat/"),
 	);
+	// 宿主 0.3.0 把 CSS 注入标记换代为 data-plugin + data-path；发现层必须两形态都扫。
+	check(
+		"官方类名发现兼容 0.3.0 data-path 标记（保留旧 data-plugin-css）",
+		clientJs.includes("style[data-plugin][data-path], style[data-plugin-css]") &&
+			clientJs.includes("data-path"),
+	);
 	// 回归：官方哈希可能以 `_` 开头（如 `._5OnbHa_root`），必须按**末位**下划线切分，
 	// 按首位切分会把整类跳过、导致 GenericCommandCard 这类模块解析成空表（真机踩过）。
 	check(
@@ -2672,6 +2678,16 @@ try {
 		"inject 清单声明 uiConversation 提供方（dsh-client-ui-conversation）",
 		injectList.includes("@deepseek-ai/dsh-client-ui-conversation"),
 		injectList.join(", "),
+	);
+	check(
+		"inject 清单声明 sessionStatus 提供方（dsh-client-ui-session-status）",
+		injectList.includes("@deepseek-ai/dsh-client-ui-session-status"),
+		injectList.join(", "),
+	);
+	check(
+		"会话预览 inject 纤维声明 uiSession.sessionStatus（缺则 getter 抛错崩槽）",
+		clientJs.includes('"uiSession.sessionStatus"') ||
+			clientJs.includes("'uiSession.sessionStatus'"),
 	);
 	check(
 		"inject 清单声明 layout 提供方（dsh-client-ui-layout，main/layout 服务）",

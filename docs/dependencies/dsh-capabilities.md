@@ -1,10 +1,10 @@
 # 已核实的 DSH 能力（源码级事实清单）
 
 - 类型：🌐 **外部事实** —— 记的是**宿主（DSH）**能给什么，不是本项目的设计
-- 适用版本：**0.1.6-alpha.2 / 0.1.7-rc.1 / 0.2.0-rc.1 / 0.2.0-rc.2**（逐条注明差异；最近一轮源码核对用的是 **0.2.0-rc.2**，并对 UI 五包 `ui-theme` / `ui-primitives` / `ui-conversation` / `ui-chat` / `ui-renderer` 做了设计变量级核实）；**宿主升级后按 §〇 复核**
+- 适用版本：**0.1.6-alpha.2 / 0.1.7-rc.1 / 0.2.0-rc.1 / 0.2.0-rc.2 / 0.3.0-rc.1**（逐条注明差异；最近一轮源码核对用的是 **0.3.0-rc.1**，结论见「宿主 0.3.0-rc.1」节）；**宿主升级后按 §〇 复核**
 - 用途：记录该外部依赖在本项目里实际用到的行为与边界（宿主升级后据此复核）。
 - 版本真源：包名与版本见上「适用版本」；每条结论的 `文件:行号` 就在正文各节。
-- 复核日期：2026-11-09（会话改名按 0.2.0-rc.2 源码重核；其余沿用各节标注的版本）
+- 复核日期：2026-12-14（0.3.0-rc.1 按 `dsh-plugin-core@0.48.0` 解包文档与宿主升级指南核对；其余沿用各节标注的版本）
 - 状态：✅ 持续维护
 - 来源：`@deepseek-ai/*` 各包源码（`lib/*.js` / `lib/types/*.d.ts`）逐条核实
 - 配套：[`session-view-ui-map.md`](session-view-ui-map.md)（官方 UI 元素对照）· 实现新功能前先查本清单，查不到再翻源码
@@ -235,6 +235,20 @@
 - **顶层禁止导出 `inject`**：声明组合满足不了的依赖会让 entry 一直 pending、**卡死整个 dsh 启动**；服务等待一律写在 `apply` 内的 `ctx.inject`。
 - **`ctx` 只透传、不包装**：所有模块只收原始 `ctx`（给 ctx 赋属性会抛错、`{...ctx}` 拿不到 mixin）；替 logger 走显式参数。
 
+## 宿主 0.3.0-rc.1：CSS 注入换代与会话预览契约
+
+适用版本：`@deepseek-ai/dsh@0.3.0-rc.1`（npm `dist-tags.next`；`latest` 仍是旧版，取包按同号具体版本）；核对日期 2026-12-14。
+来源：`dsh-plugin-core@0.48.0` `docs/dependencies/dsh-host.md` §21（逐条附官方 `lib/*.js:行号`），宿主 `docs/upgrade-guide/v0.2.2-rc.2/session-status-package/guide.md`，核心 0.48.0 的 `dist/adv/session/*` 实现。
+
+| 事实（0.3.0-rc.1） | 本仓处置 |
+|---|---|
+| 官方 UI 包不再自插 `<style data-plugin-css>`；改为模块暴露 `meta().stylesheets`，由宿主 renderer 注入 `<style data-plugin="<包名>" data-path="src/.../<Module>.module.css">`，CSS 文本仍带构建哈希类名 | `src/client/official-classes.ts` 发现层改扫 `style[data-plugin][data-path], style[data-plugin-css]`，新形态按 `data-plugin` 包名过滤、`data-path` basename 取模块名，旧形态兼容 |
+| `ctx.uiSession.sessionStatus` 拆为独立 Cordis 子服务（`@deepseek-ai/dsh-client-ui-session-status` 提供）。读它的插件须在**同一 inject 纤维**同时声明 `'uiSession'` + `'uiSession.sessionStatus'`，且包注册在 `dsh.client.inject`，否则 getter 抛 `cannot get property "uiSession.sessionStatus" without inject`（点开会话预览崩槽） | `package.json` inject 清单补 `@deepseek-ai/dsh-client-ui-session-status`；`src/client/index.ts` 的 `ctx.inject` 纤维补 `'uiSession.sessionStatus'` |
+| 0.3.0 起 `uiConversation` 的会话流受 `conversation` retain facet 门控：须 `retain(id, { source, facets: { conversation: true } })`，否则 assembler 不喂事件、预览空流；0.2.x 忽略 `facets`，兼容 | 升级 `dsh-plugin-core@0.48.0`，由其 `openSessionView` 内部补 facet（本仓透传 `retainSource` 即可） |
+
+插件侧兼容声明：`engines.dsh: ">=0.3.0-rc.1"`。下界显式带预发布标签——宿主兼容性判定带 `includePrerelease`，裸 `>=0.3.0` 会**拒绝** 0.3.0-rc.1。
+
 ## 更新日志
 
+- 2026-12-14：新增「宿主 0.3.0-rc.1」节：CSS 注入换代（data-plugin-css → data-plugin/data-path）、sessionStatus 子服务 inject 约束、conversation retain facet；头部适用版本与复核日期同步
 - 2026-11-08 23:05:00：按 koc-code-docwriter 槽位规范从 design/ 迁入 dependencies/（仅移动，正文未改）

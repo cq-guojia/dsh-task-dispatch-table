@@ -1,6 +1,6 @@
 {
   "name": "dsh-task-dispatch-table",
-  "version": "0.1.23",
+  "version": "0.1.24",
   "description": "Scheduled task dispatcher: a dsh host plugin that drives recurring agent tasks from a single task table, dispatching each run as an independent dsh session (scheduling itself uses zero model calls)",
   "icon": "./assets/icon-scheduler.svg",
   "keywords": [
@@ -42,7 +42,8 @@
   },
   "packageManager": "pnpm@12.3.4",
   "engines": {
-    "node": ">=22.5"
+    "node": ">=22.5",
+    "dsh": ">=0.3.0-rc.1"
   },
   "dependencies": {
     "@codemirror/lang-css": "^6.3.1",
@@ -60,7 +61,7 @@
     "@lezer/highlight": "^1.2.3",
     "@uiw/react-codemirror": "^4.25.12",
     "cron-parser": "^5.10.1",
-    "dsh-plugin-core": "0.47.0",
+    "dsh-plugin-core": "0.48.0",
     "zod": "^4.6.5"
   },
   "devDependencies": {
@@ -84,6 +85,7 @@
         "@deepseek-ai/dsh-client-ui-sidebar",
         "@deepseek-ai/dsh-api-session-controller",
         "@deepseek-ai/dsh-client-ui-session",
+        "@deepseek-ai/dsh-client-ui-session-status",
         "@deepseek-ai/dsh-client-ui-conversation",
         "@deepseek-ai/dsh-client-ui-workspace",
         "@deepseek-ai/dsh-api-workspace-files"

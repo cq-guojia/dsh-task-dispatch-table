@@ -1,10 +1,11 @@
 // 复用官方真实 CSS-module 类名（弹窗外观对齐官方，方案 ①）。
 //
-// 事实（读 @deepseek-ai/dsh-client-ui-chat@0.1.7-rc.2 源码 lib/client.js）：
-// 官方 CSS module 由宿主在运行时注入 document.head，形如
+// 事实（宿主 0.3.0-rc.1 解包核实，结论见 docs/dependencies/dsh-capabilities.md）：
+// 官方 CSS module 由宿主 renderer 消费模块 meta().stylesheets 后注入 document.head，形如
 //   <style data-plugin="@deepseek-ai/dsh-client-ui-chat"
-//          data-plugin-css="@deepseek-ai/dsh-client-ui-chat/ChatView.module.css">
+//          data-path="src/client/chat/ChatView.module.css">
 //     .EvIC1a_frame{...} .EvIC1a_root{...} .EvIC1a_scroll{...} ...
+// 0.2.x 旧形态 data-plugin-css="@deepseek-ai/<pkg>/<Module>.module.css" 仍兼容。
 // 类名 = <构建哈希>_<语义名>（语义名是 camelCase，来自源码里的 *_module_css_default 映射表）。
 //
 // 为什么要「运行时发现」而不是把类名写死：哈希每次构建都可能变，写死就会在某次宿主升级后
@@ -29,7 +30,7 @@
 //   Deliverables(16): root hostStatus presented file cardPreview fileIcon fileBody details
 //   fileName description previewHint secondaryText toggle actions success-fade
 
-/** 官方注入 style 标签的 data-plugin-css 包前缀（chat 主视图 + ui-tool 工具卡 + ui-deliverables）。 */
+/** 官方注入 style 标签的包前缀（0.3.0 新形态按包名匹配，旧形态按此前缀匹配完整 id）。 */
 const CSS_PKG_PREFIXES = [
   '@deepseek-ai/dsh-client-ui-chat/',
   '@deepseek-ai/dsh-client-ui-tool/',
@@ -41,6 +42,7 @@ const CSS_PKG_PREFIXES = [
 export type OfficialClassMap = Map<string, string>
 
 let discovered: Map<string, OfficialClassMap> | null = null
+let discoveredTagCount = 0
 
 /**
  * 解析一段官方 CSS module 文本，抽出 {语义名 → 真实类名}。
@@ -70,7 +72,7 @@ export function parseOfficialCss(css: string): OfficialClassMap {
   counts.forEach((count, key) => { if (count > best) { best = count; prefix = key } })
   if (prefix === '') return out
   for (const token of tokens) {
-    if (!token.startsWith(prefix + '_')) continue
+    if (!token.startsWith(`${prefix}_`)) continue
     const semantic = token.slice(prefix.length + 1)
     // 语义名是 camelCase，不含下划线；跳过复合类名（如 foo_bar_baz 的剩余部分）
     if (semantic === '' || semantic.includes('_')) continue
@@ -80,20 +82,38 @@ export function parseOfficialCss(css: string): OfficialClassMap {
 }
 
 /**
- * 扫描 document 里官方 chat 包注入的 style 标签，按模块缓存解析结果。
+ * 扫描 document 里官方包注入的 style 标签，按模块缓存解析结果。
+ * 0.3.0 起标签形如 `data-plugin="@deepseek-ai/<pkg>"` + `data-path="src/.../<Module>.module.css"`
+ * （renderer 消费 meta().stylesheets 后注入）；旧版是 data-plugin-css="…/<Module>.module.css"。
+ * 官方模块分属多个包、可能分批注入，按标签数变化重扫。
  * 无 document（SSR / 冒烟）时返回空表。
  */
 export function discoverOfficialClasses(): Map<string, OfficialClassMap> {
-  if (discovered !== null) return discovered
+  const tags = typeof document !== 'undefined'
+    ? document.querySelectorAll('style[data-plugin][data-path], style[data-plugin-css]')
+    : null
+  const count = tags?.length ?? 0
+  if (discovered !== null && count === discoveredTagCount) return discovered
   const result = new Map<string, OfficialClassMap>()
-  if (typeof document !== 'undefined') {
-    const tags = document.querySelectorAll('style[data-plugin-css]')
+  if (tags !== null) {
     for (let i = 0; i < tags.length; i++) {
       const tag = tags[i] as HTMLElement
-      const id = tag.dataset.pluginCss ?? ''
-      const prefix = CSS_PKG_PREFIXES.find(candidate => id.startsWith(candidate))
-      if (prefix === undefined) continue
-      const module = id.slice(prefix.length).replace(/\.module\.css$/, '')
+      const path = tag.getAttribute('data-path')
+      const oldId = tag.getAttribute('data-plugin-css')
+      let module: string | null = null
+      if (path !== null) {
+        const plugin = tag.getAttribute('data-plugin') ?? ''
+        const pkg = CSS_PKG_PREFIXES.find(candidate => plugin.includes(candidate.slice(0, -1)))
+        if (pkg !== undefined) {
+          // data-path 是样式表路径，模块名取 basename 去 .module.css。
+          const base = path.slice(path.lastIndexOf('/') + 1)
+          module = base.replace(/\.module\.css$/, '')
+        }
+      } else if (oldId !== null) {
+        const prefix = CSS_PKG_PREFIXES.find(candidate => oldId.startsWith(candidate))
+        if (prefix !== undefined) module = oldId.slice(prefix.length).replace(/\.module\.css$/, '')
+      }
+      if (module === null) continue
       const parsed = parseOfficialCss(tag.textContent ?? '')
       // 解析成空表 = 解析器没认出该模块的类名格式（曾在 GenericCommandCard 上踩过：
       // 哈希以 `_` 开头被首下划线切分跳过）⇒ 显式告警，别再静默退回自绘。
@@ -103,9 +123,12 @@ export function discoverOfficialClasses(): Map<string, OfficialClassMap> {
       result.set(module, parsed)
     }
   }
-  // 只在真的发现到模块时才缓存：本插件 client 可能先于官方 chat 包加载，
+  // 只在真的发现到模块时才缓存：本插件 client 可能先于官方包加载，
   // 此时扫到空表若缓存住，后面官方样式注入了也取不到。
-  if (result.size > 0) discovered = result
+  if (result.size > 0) {
+    discovered = result
+    discoveredTagCount = count
+  }
   return result
 }
 
